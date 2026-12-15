@@ -7,7 +7,11 @@
 # skeleton: creates the directories of the Nix layers' drive_c (five levels
 # deep) in APPDIR, writable by everyone. Wine and installers create files in
 # them; a directory that exists only in a read-only lower layer would first
-# have to be copied up.
+# have to be copied up. The same holds for dosdevices (the directory, not
+# its links): Wine's mountmgr links the drives it finds at run time there
+# (d: and d:: for a USB disk). Read-only, its symlink() fails and mountmgr
+# retries for ever with its device lock held, so any program that opens
+# \??\MountPointManager hangs.
 #
 # clean-start-shim: the start.exe shim of SHIM (the hostStartShim package:
 # bin/x86_64/start.exe and bin/i686/start.exe), with which "start <url>"
@@ -33,6 +37,11 @@ skeleton() {
   shift
 
   for lowerdir in "$@"; do
+    if [ -d "$lowerdir/dosdevices" ]; then
+      mkdir -p "$appdir/dosdevices" || true
+      chmod a+rwx "$appdir/dosdevices" || true
+    fi
+
     lower_drive_c="$lowerdir/drive_c"
     [ -d "$lower_drive_c" ] || continue
 

@@ -27,6 +27,17 @@ pkgs.runCommand "upper-layer-test" { } ''
   ${upperLayer} skeleton upper "$PWD/high"
   test -e upper/drive_c/users/Public/mine
 
+  # dosdevices, where Wine's mountmgr links the drives it finds at run time
+  # (d: and d:: for a USB disk), is writable; its links stay in the layer.
+  mkdir -p dev/dosdevices
+  ln -s ../drive_c dev/dosdevices/c:
+  ${upperLayer} skeleton upper "$PWD/dev"
+  test -d upper/dosdevices
+  test ! -e upper/dosdevices/c:
+  test "$(stat -c %a upper/dosdevices)" = 777
+  ${upperLayer} skeleton upper-nodos "$PWD/high"
+  test ! -e upper-nodos/dosdevices
+
   # Copies of the start.exe shim that earlier launchers left in the writable
   # layer are removed (they would hide the integration layer's); other
   # start.exe files stay.
